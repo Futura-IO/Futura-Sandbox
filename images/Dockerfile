@@ -34,17 +34,28 @@ RUN if [ -n "$UBUNTU_MIRROR" ]; then \
  && ln -sf /usr/bin/python3 /usr/local/bin/python
 
 # ---- Layer 2: Node.js LTS into /opt, sha256-pinned ----
-# The checksum comes from the official SHASUMS256.txt, so a poisoned mirror
+# The checksums come from the official SHASUMS256.txt, so a poisoned mirror
 # cannot slip a different tarball through no matter what NODE_DIST points at.
+# TARGETARCH is set by BuildKit (amd64 / arm64); the tarball is unpacked to
+# the arch-neutral /opt/node so later layers need not know the arch.
+ARG TARGETARCH
 ARG NODE_VERSION=v24.18.0
-ARG NODE_SHA256=55aa7153f9d88f28d765fcdad5ae6945b5c0f98a36881703817e4c450fa76742
+ARG NODE_SHA256_X64=55aa7153f9d88f28d765fcdad5ae6945b5c0f98a36881703817e4c450fa76742
+ARG NODE_SHA256_ARM64=58c9520501f6ae2b52d5b210444e24b9d0c029a58c5011b797bc1fe7105886f6
 ARG NODE_DIST=https://nodejs.org/dist
-RUN curl -fsSL -o /tmp/node.tar.xz "$NODE_DIST/$NODE_VERSION/node-$NODE_VERSION-linux-x64.tar.xz" \
- && echo "$NODE_SHA256  /tmp/node.tar.xz" | sha256sum -c - \
+RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" \
+ && case "$arch" in \
+      amd64) node_arch=x64;   node_sha="$NODE_SHA256_X64" ;; \
+      arm64) node_arch=arm64; node_sha="$NODE_SHA256_ARM64" ;; \
+      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
+    esac \
+ && curl -fsSL -o /tmp/node.tar.xz "$NODE_DIST/$NODE_VERSION/node-$NODE_VERSION-linux-$node_arch.tar.xz" \
+ && echo "$node_sha  /tmp/node.tar.xz" | sha256sum -c - \
  && tar -xJf /tmp/node.tar.xz -C /opt \
+ && mv "/opt/node-$NODE_VERSION-linux-$node_arch" /opt/node \
  && rm /tmp/node.tar.xz \
  && for b in node npm npx corepack; do \
-      ln -s "/opt/node-$NODE_VERSION-linux-x64/bin/$b" "/usr/local/bin/$b"; \
+      ln -s "/opt/node/bin/$b" "/usr/local/bin/$b"; \
     done
 
 # ---- Layer 3: package-manager sources (tweaked more often) ----
@@ -56,8 +67,8 @@ RUN if [ -n "$PIP_INDEX" ]; then \
       printf '[global]\nindex-url = %s\n' "$PIP_INDEX" > /etc/pip.conf; \
     fi \
  && if [ -n "$NPM_REGISTRY" ]; then \
-      mkdir -p "/opt/node-$NODE_VERSION-linux-x64/etc" \
-      && printf 'registry=%s\n' "$NPM_REGISTRY" > "/opt/node-$NODE_VERSION-linux-x64/etc/npmrc"; \
+      mkdir -p /opt/node/etc \
+      && printf 'registry=%s\n' "$NPM_REGISTRY" > /opt/node/etc/npmrc; \
     fi
 
 # ---- Layer 4: non-root user (top layer) ----

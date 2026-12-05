@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dormice installer: turns a bare Ubuntu/Debian x86_64 host into a running
+# Dormice installer: turns a bare Ubuntu/Debian x86_64 or arm64 host into a running
 # Dormice machine and proves it by running `dor doctor`. Two roles, one
 # script:
 #
@@ -71,7 +71,6 @@ export DEBIAN_FRONTEND=noninteractive
 # the sandboxes run the same interpreter, verified against the same official
 # SHASUMS256.txt, so a poisoned mirror cannot slip a different tarball in.
 NODE_VERSION=v24.18.0
-NODE_SHA256=55aa7153f9d88f28d765fcdad5ae6945b5c0f98a36881703817e4c450fa76742
 # gVisor is pinned to the release proven on real hardware, with checksums of
 # the binaries themselves — the .sha512 files published next to the binaries
 # only guard transit, not a poisoned origin.
@@ -80,8 +79,6 @@ NODE_SHA256=55aa7153f9d88f28d765fcdad5ae6945b5c0f98a36881703817e4c450fa76742
 # that path component; keep it in sync with GVISOR_RELEASE.
 GVISOR_RELEASE=release-20260622.0
 GVISOR_DATE=20260622
-RUNSC_SHA512=6df95d09363dbd9ee5d5c889c1549b457e1783b039ff60a8f9f16f8c94c774a2ca2eef5b1c370e36b863f6b0407b53ba3c69051c6ef051253843dabf89a6de4e
-SHIM_SHA512=87c63197836574b7a2c057d2c0647d2badb679187f0b9175ecf78ac52207cdaa3f101629d3e5d165c95930ca35fe81bc26bb90fcf08e09b99c2ee047b6235ce2
 
 # The fleet's image registry: CNCF distribution's static binary, pinned by
 # the sha256 GitHub publishes beside the release tarball (checked
@@ -89,8 +86,40 @@ SHIM_SHA512=87c63197836574b7a2c057d2c0647d2badb679187f0b9175ecf78ac52207cdaa3f10
 # container: no Docker Hub pull to mirror first, and a docker restart does
 # not take the fleet's image store down with it.
 REGISTRY_VERSION=3.1.1
-REGISTRY_SHA256=6f330a3ba9ea1d23a6ee189f449d792595240585bb2f159123d76ac594f70dd8
 REGISTRY_PORT=5000
+
+# ---- per-architecture binaries ---------------------------------------------
+# Every pinned binary above has one build per CPU architecture, each with its
+# own checksum: Node's from the official SHASUMS256.txt, gVisor's computed
+# from the release binaries, Caddy's from its release checksums file,
+# registry's from the GitHub release asset digest. The arch names differ
+# per project (Node x64/arm64, gVisor x86_64/aarch64, Go amd64/arm64).
+# An architecture not listed here is refused in preflight.
+HOST_ARCH=$(uname -m)
+case "$HOST_ARCH" in
+  x86_64)
+    NODE_ARCH=x64
+    GVISOR_ARCH=x86_64
+    GO_ARCH=amd64
+    NODE_SHA256=55aa7153f9d88f28d765fcdad5ae6945b5c0f98a36881703817e4c450fa76742
+    RUNSC_SHA512=6df95d09363dbd9ee5d5c889c1549b457e1783b039ff60a8f9f16f8c94c774a2ca2eef5b1c370e36b863f6b0407b53ba3c69051c6ef051253843dabf89a6de4e
+    SHIM_SHA512=87c63197836574b7a2c057d2c0647d2badb679187f0b9175ecf78ac52207cdaa3f101629d3e5d165c95930ca35fe81bc26bb90fcf08e09b99c2ee047b6235ce2
+    CADDY_SHA512=626682d623ca04356ab3c9a93a82386cfde6d8243b11f2d0eea9e97ba630c7ada62373401e96b72c6690c98ae8dd004d61fafe477f5249690d5cb251ebbfd2d9
+    REGISTRY_SHA256=6f330a3ba9ea1d23a6ee189f449d792595240585bb2f159123d76ac594f70dd8
+    ;;
+  aarch64|arm64)
+    NODE_ARCH=arm64
+    GVISOR_ARCH=aarch64
+    GO_ARCH=arm64
+    NODE_SHA256=58c9520501f6ae2b52d5b210444e24b9d0c029a58c5011b797bc1fe7105886f6
+    RUNSC_SHA512=6d43f7c99dc182ad3750390c811537ee312fca5938245c65f0c5a23b9d38e8b7fddc1f49a816e6696d708582d813ac2d87ee98f7b46b8a6f5e6241c9eba69443
+    SHIM_SHA512=6baff273822a00af5db1e22b7efa228edd5a4f82336cf6357a521c544f4665e5a39ed11d27b865a435d14faa95d6becbf59e597ee07bceabf787e3673be20f75
+    CADDY_SHA512=6d100bfd609e8cfe6a51afe1b86066ac68f53ac56670c74a7d7537d93c643aa7f0e82b9f3083218eee1d369a427bfcdafcb445c7a730f9fc0ddf546401d95484
+    REGISTRY_SHA256=8167316d2b4a57e10d44f8c8a3c75fea5f3ec1c71872760bb903e5e8e52e9ad6
+    ;;
+  *) NODE_ARCH='' ;;
+esac
+NODE_HOME=/opt/node-$NODE_VERSION-linux-$NODE_ARCH
 
 # Docker Engine comes from Docker's apt repository (or a mirror of it), and
 # apt trusts what that repository's signing key signed — a key fetched from
@@ -99,7 +128,9 @@ REGISTRY_PORT=5000
 # 2026-09-16 against download.docker.com and USTC's mirror).
 DOCKER_GPG_FINGERPRINT=9DC858229FC7DD38854AE2D88D81803C0EBFCD88
 
-REPO_URL=https://github.com/BitMiracle-AI/Dormice.git
+# DORMICE_REPO_URL overrides where the code is cloned from (a fork, or a
+# local checkout carrying unreleased changes: file:///path/to/Dormice).
+REPO_URL=${DORMICE_REPO_URL:-https://github.com/BitMiracle-AI/Dormice.git}
 INSTALL_DIR=/opt/dormice
 ENV_FILE=/etc/dormice/env
 GATEWAY_ENV_FILE=/etc/dormice/gateway.env
@@ -291,12 +322,12 @@ status_write running
 # ---- preflight: the facts install.sh cannot fix ----------------------------
 log 'preflight'
 [ "$(uname -s)" = Linux ] || die "the daemon needs Linux (loop mounts, cgroups, gVisor) — found $(uname -s)"
-[ "$(uname -m)" = x86_64 ] || die "the pinned Node and gVisor binaries are x86_64 — found $(uname -m)"
+[ -n "$NODE_ARCH" ] || die "the pinned Node and gVisor binaries exist for x86_64 and aarch64 only — found $HOST_ARCH"
 [ "$(id -u)" = 0 ] || die 'run as root — loop mounts, mkfs and cgroup writes need it'
 command -v apt-get >/dev/null || die 'this installer knows apt-based distros (Ubuntu/Debian) only'
 grep -qw memory /sys/fs/cgroup/cgroup.controllers 2>/dev/null \
   || die 'cgroup v2 with the memory controller is required (default on Ubuntu 22.04+) — freezing writes memory.reclaim'
-note "Linux x86_64, root, cgroup v2 — ok"
+note "Linux $HOST_ARCH, root, cgroup v2 — ok"
 
 # ---- base packages ---------------------------------------------------------
 log 'base packages (git, curl, openssl, zstd, gpg)'
@@ -322,12 +353,12 @@ if command -v node >/dev/null && [ "$(node -p 'process.version.slice(1).split(".
 else
   node_dist=https://nodejs.org/dist
   [ "$MIRROR" = cn ] && node_dist=https://npmmirror.com/mirrors/node
-  tarball="node-$NODE_VERSION-linux-x64.tar.xz"
+  tarball="node-$NODE_VERSION-linux-$NODE_ARCH.tar.xz"
   curl -fsSL -o "/tmp/$tarball" "$node_dist/$NODE_VERSION/$tarball"
   echo "$NODE_SHA256  /tmp/$tarball" | sha256sum -c - >/dev/null
   tar -xJf "/tmp/$tarball" -C /opt && rm "/tmp/$tarball"
   for b in node npm npx corepack; do
-    ln -sf "/opt/node-$NODE_VERSION-linux-x64/bin/$b" "/usr/local/bin/$b"
+    ln -sf "$NODE_HOME/bin/$b" "/usr/local/bin/$b"
   done
   note "installed $(node --version) to /opt, linked into /usr/local/bin"
 fi
@@ -413,11 +444,11 @@ if docker info --format '{{json .Runtimes}}' | grep -q '"runsc"'; then
   note "[skip] runsc is a registered Docker runtime ($(runsc --version | head -1))"
 else
   if [ ! -x /usr/local/bin/runsc ]; then
-    gvisor_url="https://storage.googleapis.com/gvisor/releases/release/$GVISOR_DATE/x86_64"
+    gvisor_url="https://storage.googleapis.com/gvisor/releases/release/$GVISOR_DATE/$GVISOR_ARCH"
     for bin in runsc containerd-shim-runsc-v1; do
       curl -fsSL -o "/tmp/$bin" "$gvisor_url/$bin" || die "cannot download $bin from $gvisor_url —
     if this host cannot reach storage.googleapis.com, download runsc and
-    containerd-shim-runsc-v1 ($GVISOR_RELEASE, x86_64) on a machine that can,
+    containerd-shim-runsc-v1 ($GVISOR_RELEASE, $GVISOR_ARCH) on a machine that can,
     copy them to /usr/local/bin/ here, then re-run this script: it verifies
     their checksums and continues from where it left off"
     done
@@ -721,7 +752,7 @@ build_repo() {
 
 log "Dormice code ($INSTALL_DIR)"
 clone_url=$REPO_URL
-[ "$MIRROR" = cn ] && clone_url="https://ghfast.top/$REPO_URL"
+[ "$MIRROR" = cn ] && [[ "$REPO_URL" == https://github.com/* ]] && clone_url="https://ghfast.top/$REPO_URL"
 if [ -d "$INSTALL_DIR/.git" ]; then
   OLD_SHA=$(git -C "$INSTALL_DIR" rev-parse --short HEAD)
   git -C "$INSTALL_DIR" pull --ff-only -q
@@ -753,8 +784,8 @@ if ! command -v pnpm >/dev/null || [ "$(pnpm --version)" != "$pnpm_version" ]; t
   fi
   # npm -g installs into the active Node's prefix; when that is our /opt
   # Node, the binary needs a link onto PATH.
-  if [ -x "/opt/node-$NODE_VERSION-linux-x64/bin/pnpm" ]; then
-    ln -sf "/opt/node-$NODE_VERSION-linux-x64/bin/pnpm" /usr/local/bin/pnpm
+  if [ -x "$NODE_HOME/bin/pnpm" ]; then
+    ln -sf "$NODE_HOME/bin/pnpm" /usr/local/bin/pnpm
   fi
 fi
 build_repo
@@ -774,7 +805,6 @@ note "built; \`dormice\` and \`dor\` linked into /usr/local/bin"
 # binary with checksum, same posture as gVisor.
 log 'ingress (Caddy reverse proxy)'
 CADDY_VERSION=2.10.0
-CADDY_SHA512=626682d623ca04356ab3c9a93a82386cfde6d8243b11f2d0eea9e97ba630c7ada62373401e96b72c6690c98ae8dd004d61fafe477f5249690d5cb251ebbfd2d9
 CADDYFILE=/etc/caddy/Caddyfile
 if command -v caddy >/dev/null; then
   note "[skip] caddy is installed ($(caddy version | cut -d' ' -f1))"
@@ -789,7 +819,7 @@ elif ss -ltnH 'sport = :80' 2>/dev/null | grep -q .; then
     note "point your own reverse proxy at 127.0.0.1:$GATEWAY_PORT (the gateway); the console's domain binding stays disabled"
   fi
 else
-  caddy_url="https://github.com/caddyserver/caddy/releases/download/v$CADDY_VERSION/caddy_${CADDY_VERSION}_linux_amd64.tar.gz"
+  caddy_url="https://github.com/caddyserver/caddy/releases/download/v$CADDY_VERSION/caddy_${CADDY_VERSION}_linux_${GO_ARCH}.tar.gz"
   [ "$MIRROR" = cn ] && caddy_url="https://ghfast.top/$caddy_url"
   curl -fsSL -o /tmp/caddy.tar.gz "$caddy_url"
   echo "$CADDY_SHA512  /tmp/caddy.tar.gz" | sha512sum -c - >/dev/null
@@ -1130,7 +1160,7 @@ registry_version=$({ /usr/local/bin/registry --version 2>/dev/null || true; } | 
 if [ "${registry_version#v}" = "$REGISTRY_VERSION" ]; then
   note "[skip] registry v$REGISTRY_VERSION is installed"
 else
-  registry_url="https://github.com/distribution/distribution/releases/download/v$REGISTRY_VERSION/registry_${REGISTRY_VERSION}_linux_amd64.tar.gz"
+  registry_url="https://github.com/distribution/distribution/releases/download/v$REGISTRY_VERSION/registry_${REGISTRY_VERSION}_linux_${GO_ARCH}.tar.gz"
   [ "$MIRROR" = cn ] && registry_url="https://ghfast.top/$registry_url"
   curl -fsSL -o /tmp/registry.tar.gz "$registry_url"
   echo "$REGISTRY_SHA256  /tmp/registry.tar.gz" | sha256sum -c - >/dev/null
