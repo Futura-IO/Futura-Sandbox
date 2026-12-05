@@ -25,7 +25,8 @@
 		}
 	}
 }
-http://127.0.0.1:{$CONSOLE_PORT:23678} {
+http://:{$CONSOLE_PORT:23678} {
+	bind 127.0.0.1
 	route {
 		@files path /files /e2b/envd/files /c/*/files /c/*/e2b/envd/files
 		header @files Content-Security-Policy "sandbox"
