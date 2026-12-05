@@ -65,6 +65,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { ago, until } from '@/features/sandboxes/format';
+import { gatewayUrl } from '@/lib/cluster';
 import { copyText } from '@/lib/copy';
 import { formatDate, formatDateTime } from '@/lib/datetime';
 import { m } from '@/paraglide/messages';
@@ -172,7 +173,7 @@ function CreateApiKeyDialog() {
   // 接入配置 = 端点 + 凭证,一次粘进 CI secrets 或 shell 配置。端点用
   // 当前页面的 origin:操作员就是从这个地址够到 daemon 的。
   const connectSnippet = (token: string) =>
-    `DORMICE_ENDPOINT=${window.location.origin}\nDORMICE_API_TOKEN=${token}`;
+    `DORMICE_ENDPOINT=${gatewayUrl()}\nDORMICE_API_TOKEN=${token}`;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

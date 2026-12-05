@@ -3,6 +3,7 @@ import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { ThemeProvider } from 'next-themes';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { consolePath } from '@/lib/cluster';
 import { queryClient } from '@/lib/queryClient';
 import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
@@ -17,7 +18,7 @@ document.title = m.common_app_title();
 
 // The daemon serves the console under /console; the router lives there too
 // so server paths and client paths are the same strings everywhere.
-const router = createRouter({ routeTree, basepath: '/console' });
+const router = createRouter({ routeTree, basepath: consolePath() });
 
 declare module '@tanstack/react-router' {
   interface Register {

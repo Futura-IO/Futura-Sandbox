@@ -6,16 +6,18 @@
  * trip. The daemon never sees it; the 401 interceptor in api.ts is the
  * actual arbiter of session validity.
  */
-const MARKER_KEY = 'dormice.console.signed-in';
+import { clusterPrefix } from './cluster';
+
+const markerKey = () => 'dormice.console.signed-in' + clusterPrefix();
 
 export function hasSessionMarker(): boolean {
-  return localStorage.getItem(MARKER_KEY) !== null;
+  return localStorage.getItem(markerKey()) !== null;
 }
 
 export function setSessionMarker(): void {
-  localStorage.setItem(MARKER_KEY, '1');
+  localStorage.setItem(markerKey(), '1');
 }
 
 export function clearSessionMarker(): void {
-  localStorage.removeItem(MARKER_KEY);
+  localStorage.removeItem(markerKey());
 }

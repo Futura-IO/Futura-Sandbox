@@ -14,9 +14,13 @@ import { hasSessionMarker } from '@/lib/session';
  * bar and the page Outlet for every signed-in route.
  */
 export const Route = createFileRoute('/_app')({
-  beforeLoad: ({ location }) => {
+  beforeLoad: () => {
     if (!hasSessionMarker()) {
-      throw redirect({ to: '/login', search: { redirect: location.href } });
+      const { pathname, search, hash } = window.location;
+      throw redirect({
+        to: '/login',
+        search: { redirect: pathname + search + hash },
+      });
     }
   },
   component: AppShell,

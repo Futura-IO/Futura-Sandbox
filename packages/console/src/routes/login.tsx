@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
+import { loginReturnPath } from '@/lib/cluster';
 import { hasSessionMarker } from '@/lib/session';
 
 /**
@@ -12,12 +13,7 @@ export type LoginSearch = { redirect?: string };
 
 export const Route = createFileRoute('/login')({
   validateSearch: (search): LoginSearch => {
-    const value = search.redirect;
-    return typeof value === 'string' &&
-      value.startsWith('/') &&
-      !value.startsWith('//')
-      ? { redirect: value }
-      : {};
+    return { redirect: loginReturnPath(search.redirect) };
   },
   // Reverse guard: someone who is (probably) signed in has no business on
   // the login page — send them to their target, or the sandbox list.

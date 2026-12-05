@@ -15,6 +15,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiError, authStatus, login, setup } from '@/lib/api';
+import { clusterPrefix, consolePath } from '@/lib/cluster';
 import { setSessionMarker } from '@/lib/session';
 import { m } from '@/paraglide/messages';
 
@@ -42,13 +43,18 @@ export function LoginPage() {
 
   const enter = () => {
     setSessionMarker();
-    window.location.href = redirect ?? '/console/';
+    window.location.href = redirect ?? consolePath() + '/';
   };
 
   return (
     <main className="relative flex min-h-svh items-center justify-center p-6">
       {/* 语言切换:登录卡片外右上角,低调的 ghost 按钮,不抢版式。 */}
-      <div className="absolute top-4 right-4">
+      <div className="absolute top-4 right-4 flex items-center gap-3">
+        {clusterPrefix() && (
+          <a className="text-sm underline" href="/">
+            {clusterPrefix().slice(3)} ↗
+          </a>
+        )}
         <LocaleMenu
           trigger={
             <Button variant="ghost" size="sm" className="text-muted-foreground">

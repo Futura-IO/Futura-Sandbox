@@ -7,9 +7,10 @@
  * WebSocket, so it works through any proxy plain HTTP works through.
  */
 
+import { clusterPrefix } from '@/lib/cluster';
 import { m } from '@/paraglide/messages';
 
-const ENVD = '/e2b/envd';
+const ENVD = clusterPrefix() + '/e2b/envd';
 
 /** Connect streaming envelope flags, mirrored from the server's protocol.ts. */
 const FLAG_END_STREAM = 0x02;
