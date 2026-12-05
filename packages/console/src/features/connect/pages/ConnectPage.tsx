@@ -6,6 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { gatewayUrl } from '@/lib/cluster';
 import { m } from '@/paraglide/messages';
 import { cliSnippet, e2bSnippet, sdkSnippet } from '../snippets';
 
@@ -17,7 +18,7 @@ import { cliSnippet, e2bSnippet, sdkSnippet } from '../snippets';
  * cookie at sign-in and cannot read it back.
  */
 export function ConnectPage() {
-  const origin = window.location.origin;
+  const origin = gatewayUrl();
 
   return (
     <div className="mx-auto w-full max-w-3xl p-4 md:p-6">

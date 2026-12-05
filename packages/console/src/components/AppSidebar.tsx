@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useCachedUpgradable } from '@/features/settings/hooks/useUpgrade';
 import { logout } from '@/lib/api';
+import { clusterPrefix, consolePath } from '@/lib/cluster';
 import { MOCK_PAGES_ENABLED } from '@/lib/mock';
 import { clearSessionMarker } from '@/lib/session';
 import { m } from '@/paraglide/messages';
@@ -44,7 +45,7 @@ async function signOut() {
   // 尽力而为:cookie 可能已经死了,无所谓 — 清掉标记回登录页才是正事。
   await logout().catch(() => undefined);
   clearSessionMarker();
-  window.location.href = '/console/login';
+  window.location.href = consolePath() + '/login';
 }
 
 function isActivePath(pathname: string, to: string): boolean {
@@ -72,6 +73,11 @@ export function AppSidebar() {
             Dormice
           </span>
         </Link>
+        {clusterPrefix() && (
+          <a className="px-2.5 text-sm underline" href="/">
+            {clusterPrefix().slice(3)} ↗
+          </a>
+        )}
         {/* ⌘K 命令面板:纯键盘入口,组件只挂快捷键和弹窗,不渲染可见节点。 */}
         <CommandMenu />
       </SidebarHeader>

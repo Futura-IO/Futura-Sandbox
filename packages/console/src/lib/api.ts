@@ -28,6 +28,7 @@ import type {
   UpdateSettingsRequest,
   UpdateSettingsResponse,
 } from '@dormice/shared';
+import { clusterPrefix, consolePath } from './cluster';
 import { clearSessionMarker, hasSessionMarker } from './session';
 
 /**
@@ -71,7 +72,7 @@ function interceptUnauthorized(): boolean {
   const here =
     window.location.pathname + window.location.search + window.location.hash;
   window.location.replace(
-    `/console/login?redirect=${encodeURIComponent(here)}`,
+    `${consolePath()}/login?redirect=${encodeURIComponent(here)}`,
   );
   return true;
 }
@@ -81,7 +82,7 @@ async function rpc<T>(
   body: unknown = {},
   { intercept401 = true } = {},
 ): Promise<T> {
-  const res = await fetch(path, {
+  const res = await fetch(clusterPrefix() + path, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -226,7 +227,7 @@ export async function gatewayHealth(): Promise<{
   status: 'ok';
   build: { commit: string; title: string; committedAt: string } | null;
 }> {
-  const res = await fetch('/healthz');
+  const res = await fetch(clusterPrefix() + '/healthz');
   if (!res.ok)
     throw new ApiError(`/healthz failed with ${res.status}`, res.status);
   return (await res.json()) as {

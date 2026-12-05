@@ -10,9 +10,10 @@
  * gate the first filesystem call behind an explicit user action.
  */
 
+import { clusterPrefix, gatewayUrl } from '@/lib/cluster';
 import { m } from '@/paraglide/messages';
 
-const ENVD = '/e2b/envd';
+const ENVD = clusterPrefix() + '/e2b/envd';
 
 export interface EnvdAuth {
   sandboxId: string;
@@ -269,5 +270,5 @@ export async function signedDownloadUrl(
   });
   // daemon 根,不带 /e2b/envd 前缀 — 签名面刻意开在根上(见 server 的
   // signed-files.ts 顶注);控制台与它同源,origin 即公网地址。
-  return `${window.location.origin}/files?${query}`;
+  return `${gatewayUrl()}/files?${query}`;
 }

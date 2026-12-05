@@ -1,0 +1,59 @@
+{
+	admin off
+	auto_https off
+}
+
+# Run behind the site's existing HTTPS terminator. Both upstreams are private.
+(cluster) {
+	handle_path /c/{args[0]}/* {
+		@ui {
+			method GET HEAD
+			path /console /console/*
+		}
+		handle @ui {
+			root * {$CONSOLE_DIST}
+			rewrite * /index.html
+			file_server
+		}
+		handle {
+			reverse_proxy {args[1]} {
+				header_up Cookie "dormice_session={http.request.cookie.dormice_{args[0]}}"
+				header_down Set-Cookie "^dormice_session=" "dormice_{args[0]}="
+				header_down Set-Cookie "(?i); Path=/" "; Path=/c/{args[0]}/; Secure"
+				flush_interval -1
+			}
+		}
+	}
+}
+http://127.0.0.1:{$CONSOLE_PORT:23678} {
+	route {
+		@files path /files /e2b/envd/files /c/*/files /c/*/e2b/envd/files
+		header @files Content-Security-Policy "sandbox"
+		header @files X-Content-Type-Options nosniff
+		@chooser {
+			method GET HEAD
+			path / /console /console/
+		}
+		handle @chooser {
+			root * {$CONSOLE_PORTAL}
+			rewrite * /clusters.html
+			file_server
+		}
+		handle_path /console/assets/* {
+			root * {$CONSOLE_DIST}/assets
+			file_server
+		}
+		import cluster spark {$SPARK_GATEWAY}
+		import cluster lynxon {$LYNXON_GATEWAY}
+		handle /c/* {
+			respond 404
+		}
+		@bookmark {
+			method GET HEAD
+			path /console/*
+		}
+		redir @bookmark /c/spark{uri} 302
+		# Existing SDK clients and signed links on the old origin still use Spark.
+		reverse_proxy {$SPARK_GATEWAY}
+	}
+}

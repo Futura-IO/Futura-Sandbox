@@ -8,6 +8,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { e2bQuickSnippet } from '@/features/connect/snippets';
+import { gatewayUrl } from '@/lib/cluster';
 import { m } from '@/paraglide/messages';
 
 /**
@@ -15,7 +16,7 @@ import { m } from '@/paraglide/messages';
  * 放在第一屏。完整的三种接入方式(E2B / 原生 SDK / CLI)在连接页。
  */
 export function QuickConnectCard() {
-  const origin = window.location.origin;
+  const origin = gatewayUrl();
   return (
     <Card size="sm">
       <CardHeader>
